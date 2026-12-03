@@ -186,12 +186,15 @@ for <a href="https://www.getdbt.com/">dbt</a> projects directly into your JetBra
                 id="com.dbthelper.settings.DbtHelperConfigurable"
                 displayName="dbt Helper"/>
 
-        <!-- Code Intelligence (TEXT = IntelliJ IDEA, Jinja2/SQL = DataSpell/PyCharm) -->
+        <!-- Code Intelligence (TEXT = IntelliJ IDEA, Jinja2/SQL = DataSpell/PyCharm). DjangoTemplate is the
+             language of the PSI inside {{ }} / {% %} of a Jinja2 file, so completion and references there need it. -->
         <completion.contributor language="TEXT"
                                implementationClass="com.dbthelper.codeintel.DbtCompletionContributor"/>
         <completion.contributor language="Jinja2"
                                implementationClass="com.dbthelper.codeintel.DbtCompletionContributor"/>
         <completion.contributor language="SQL"
+                               implementationClass="com.dbthelper.codeintel.DbtCompletionContributor"/>
+        <completion.contributor language="DjangoTemplate"
                                implementationClass="com.dbthelper.codeintel.DbtCompletionContributor"/>
 
         <psi.referenceContributor language="TEXT"
@@ -200,12 +203,16 @@ for <a href="https://www.getdbt.com/">dbt</a> projects directly into your JetBra
                                   implementation="com.dbthelper.codeintel.DbtReferenceContributor"/>
         <psi.referenceContributor language="SQL"
                                   implementation="com.dbthelper.codeintel.DbtReferenceContributor"/>
+        <psi.referenceContributor language="DjangoTemplate"
+                                  implementation="com.dbthelper.codeintel.DbtReferenceContributor"/>
 
         <lang.documentationProvider language="TEXT"
                                     implementationClass="com.dbthelper.codeintel.DbtDocumentationProvider"/>
         <lang.documentationProvider language="Jinja2"
                                     implementationClass="com.dbthelper.codeintel.DbtDocumentationProvider"/>
         <lang.documentationProvider language="SQL"
+                                    implementationClass="com.dbthelper.codeintel.DbtDocumentationProvider"/>
+        <lang.documentationProvider language="DjangoTemplate"
                                     implementationClass="com.dbthelper.codeintel.DbtDocumentationProvider"/>
 
         <!-- V2 documentation API — drives the no-modifier hover popup in IDEA 2023+.
@@ -224,6 +231,14 @@ for <a href="https://www.getdbt.com/">dbt</a> projects directly into your JetBra
                            implementationClass="com.dbthelper.codeintel.DbtExternalAnnotator"/>
 
         <gotoDeclarationHandler implementation="com.dbthelper.codeintel.DbtGotoDeclarationHandler"/>
+
+        <!-- dbt .sql files as Jinja2 templates over SQL, so {{ }} / {% %} don't break the SQL parser.
+             No-op where Jinja2 (Python plugin) or SQL (Database Tools) is absent. "first" so it runs
+             before the SQL plugin's dialect substitutor. -->
+        <lang.substitutor language="SQL" order="first"
+                          implementationClass="com.dbthelper.codeintel.DbtJinjaLanguageSubstitutor"/>
+        <outerLanguageRangePatcher language="SQL"
+                                   implementationClass="com.dbthelper.codeintel.DbtJinjaOuterLanguagePatcher"/>
 
         <!-- Notifications -->
         <notificationGroup id="dbt Helper" displayType="BALLOON"/>

@@ -22,8 +22,14 @@ class DbtExternalAnnotator : ExternalAnnotator<DbtExternalAnnotator.Collected, L
     override fun collectInformation(file: PsiFile): Collected? {
         val vFile = file.virtualFile ?: return null
         if (!isDbtTemplateFile(vFile.name)) return null
+        // A Jinja2-over-SQL file has a Jinja2 and a SQL PSI root and the platform runs us for each;
+        // scanning both would report every unresolved ref twice.
+        if (!isBaseRoot(file)) return null
         return Collected(file.project, file.text)
     }
+
+    internal fun isBaseRoot(file: PsiFile): Boolean =
+        file.viewProvider.getPsi(file.viewProvider.baseLanguage) === file
 
     override fun doAnnotate(collectedInfo: Collected): List<Issue> {
         val index = ManifestService.getInstance(collectedInfo.project).getIndex()

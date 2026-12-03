@@ -102,6 +102,11 @@ To run a development instance:
 ./gradlew runIde
 ```
 
+The Jinja2 tests need an IDE with the Python plugin, so point them at an installed PyCharm:
+```bash
+./gradlew test -PplatformLocalPath=/Applications/PyCharm.app
+```
+
 ### Releasing
 1. Bump `pluginVersion` in `gradle.properties` and add `<change-notes>` in `plugin.xml`
 2. Publish a GitHub release tagged `v<pluginVersion>`

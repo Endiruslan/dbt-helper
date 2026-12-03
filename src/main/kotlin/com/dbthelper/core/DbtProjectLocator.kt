@@ -7,6 +7,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
@@ -61,29 +62,39 @@ class DbtProjectLocator(private val project: Project) {
     }
 
     fun findProjectRoot(file: VirtualFile? = null): VirtualFile? {
-        // Check settings override first
-        val override = DbtHelperSettings.getInstance(project).state.dbtProjectRootOverride
-        if (override.isNotBlank()) {
-            val overrideDir = LocalFileSystem.getInstance().findFileByPath(override)
-            if (overrideDir != null && overrideDir.findChild("dbt_project.yml") != null) {
-                return overrideDir
-            }
-        }
-
-        if (file != null) {
-            // Walk up from file to find nearest dbt_project.yml (VFS only, EDT-safe)
-            var dir: VirtualFile? = file.parent
-            while (dir != null) {
-                if (dir.findChild("dbt_project.yml") != null) {
-                    return dir
-                }
-                dir = dir.parent
-            }
-        }
+        overrideRoot()?.let { return it }
+        if (file != null) nearestRootAbove(file)?.let { return it }
 
         // Fallback: return the first (shortest path) discovered dbt root
         val roots = findAllDbtRoots()
         return roots.firstOrNull()
+    }
+
+    /**
+     * The dbt project [file] belongs to, or null if it is outside every dbt project. Unlike
+     * [findProjectRoot] it never falls back to another root and never queries an index, so it is
+     * cheap and EDT-safe (called by the language substitutor for every `.sql` file).
+     */
+    fun findEnclosingProjectRoot(file: VirtualFile): VirtualFile? {
+        overrideRoot()?.let { if (VfsUtilCore.isAncestor(it, file, true)) return it }
+        return nearestRootAbove(file)
+    }
+
+    private fun overrideRoot(): VirtualFile? {
+        val override = DbtHelperSettings.getInstance(project).state.dbtProjectRootOverride
+        if (override.isBlank()) return null
+        val overrideDir = LocalFileSystem.getInstance().findFileByPath(override) ?: return null
+        return overrideDir.takeIf { it.findChild("dbt_project.yml") != null }
+    }
+
+    // Walk up from file to find nearest dbt_project.yml (VFS only, EDT-safe)
+    private fun nearestRootAbove(file: VirtualFile): VirtualFile? {
+        var dir: VirtualFile? = file.parent
+        while (dir != null) {
+            if (dir.findChild("dbt_project.yml") != null) return dir
+            dir = dir.parent
+        }
+        return null
     }
 
     /** Directory under a project root holding dbt's artifacts, "target" unless overridden. */
@@ -101,7 +112,8 @@ class DbtProjectLocator(private val project: Project) {
         targetDirName.let { if (File(it).isAbsolute) it else "${root.path}/$it" }
 
     fun targetDirOf(root: VirtualFile): VirtualFile? =
-        LocalFileSystem.getInstance().findFileByPath(targetDirPath(root))
+        if (File(targetDirName).isAbsolute) LocalFileSystem.getInstance().findFileByPath(targetDirName)
+        else root.findFileByRelativePath(targetDirName)
 
     fun getManifestFile(file: VirtualFile? = null): VirtualFile? {
         return getTargetDir(file)?.findChild("manifest.json")
