@@ -50,6 +50,14 @@ for <a href="https://www.getdbt.com/">dbt</a> projects directly into your JetBra
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>0.2.11</h3>
+<ul>
+  <li>Fixed: <code>{{ }}</code> and <code>{% %}</code> in dbt models showed SQL errors such as "OJ expected, got '{'" in IDEs without the bundled JetBrains dbt plugin (PyCharm 2026.2+). <code>.sql</code> files inside a dbt project, except <code>target/</code>, now open as Jinja2 templates over SQL, as that plugin did. Needs the Python plugin (Jinja2) and Database Tools. Thanks @benvdh for the report (#20)!</li>
+  <li>Comment Line (Cmd/Ctrl+/) in these files now inserts a Jinja comment <code>{# #}</code>, and the files show the Jinja2 icon.</li>
+  <li>New: after <code>{{</code>, completion offers dbt's built-in functions and variables (<code>ref</code>, <code>source</code>, <code>config</code>, <code>var</code>, <code>this</code>, ...), also before the first <code>dbt compile</code>.</li>
+  <li>Fixed: <code>ref()</code> / <code>source()</code> / macro completion and navigation inside Jinja blocks of Jinja2 files.</li>
+</ul>
+
 <h3>0.2.10</h3>
 <ul>
   <li>New: <b>Run Selection on Target DB</b> runs the CTE under the caret or the selected SQL, with the CTEs it reads, on a Database Tools data source and shows the rows in the IDE's result grid. <code>ref()</code> and <code>source()</code> resolve from the manifest, and models with other Jinja are compiled with dbt. Requires Database Tools. Thanks @SylvainHazard!</li>
