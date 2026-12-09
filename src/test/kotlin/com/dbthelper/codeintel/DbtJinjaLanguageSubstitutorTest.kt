@@ -104,4 +104,26 @@ class DbtJinjaLanguageSubstitutorTest : BasePlatformTestCase() {
         val collected = viewProvider.languages.mapNotNull { viewProvider.getPsi(it)?.let(annotator::collectInformation) }
         assertEquals(1, collected.size)
     }
+
+    /** #21: plain SQL elsewhere in a dbt repo must stay SQL so it can be run on a data source. */
+    fun testSqlOutsideDbtFoldersStaysSql() {
+        if (!jinjaAvailable()) return
+        myFixture.addFileToProject("shop/dbt_project.yml", "name: shop\n")
+        val file = myFixture.addFileToProject("shop/scripts/adhoc.sql", "select 1")
+        myFixture.configureFromExistingVirtualFile(file.virtualFile)
+
+        assertTrue(myFixture.file.language.isKindOf(Language.findLanguageByID("SQL")!!))
+    }
+
+    fun testModelPathsComeFromDbtProjectYml() {
+        if (!jinjaAvailable()) return
+        myFixture.addFileToProject("shop/dbt_project.yml", "name: shop\nmodel-paths: [\"src/models\"]\n")
+        val custom = myFixture.addFileToProject("shop/src/models/a.sql", model)
+        val default = myFixture.addFileToProject("shop/models/b.sql", "select 1")
+
+        myFixture.configureFromExistingVirtualFile(custom.virtualFile)
+        assertEquals("Jinja2", myFixture.file.viewProvider.baseLanguage.id)
+        myFixture.configureFromExistingVirtualFile(default.virtualFile)
+        assertTrue(myFixture.file.language.isKindOf(Language.findLanguageByID("SQL")!!))
+    }
 }

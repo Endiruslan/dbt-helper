@@ -10,7 +10,8 @@ import com.intellij.psi.templateLanguages.DefaultOuterLanguagePatcher
 import com.intellij.psi.templateLanguages.TemplateDataElementType
 
 /**
- * Opens `.sql` files of a dbt project as Jinja2 templates with SQL as the template data language,
+ * Opens `.sql` files in a dbt project's own folders (models, macros, tests, analyses, snapshots,
+ * packages; see [DbtProjectLocator.templateSqlDirs]) as Jinja2 templates with SQL as the template data language,
  * so `{{ ... }}` / `{% ... %}` are parsed as Jinja instead of breaking the SQL parser
  * ("<join> expected, got '{'"). The bundled JetBrains dbt plugin did this until it was unbundled
  * in 2026.3. Jinja2 ships with the Python plugin (PyCharm, IDEA Ultimate + Python, DataSpell);
@@ -27,9 +28,9 @@ class DbtJinjaLanguageSubstitutor : LanguageSubstitutor() {
         if (project.isDisposed) return null
         val locator = DbtProjectLocator.getInstance(project)
         val root = locator.findEnclosingProjectRoot(file) ?: return null
-        // Compiled/run SQL in target/ is plain SQL, no Jinja left to parse.
-        val targetDir = locator.targetDirOf(root)
-        if (targetDir != null && VfsUtilCore.isAncestor(targetDir, file, false)) return null
+        // Only dbt's own folders. Scripts elsewhere in the repo (and compiled SQL in target/) are
+        // plain SQL, and a Jinja2 file can't be executed on a data source (#21).
+        if (locator.templateSqlDirs(root).none { VfsUtilCore.isAncestor(it, file, false) }) return null
         return jinja
     }
 

@@ -6,6 +6,7 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
@@ -13,6 +14,7 @@ import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import org.yaml.snakeyaml.Yaml
 
 /**
  * Project service (single shared instance) so the discovered dbt roots are cached once and
@@ -78,6 +80,34 @@ class DbtProjectLocator(private val project: Project) {
     fun findEnclosingProjectRoot(file: VirtualFile): VirtualFile? {
         overrideRoot()?.let { if (VfsUtilCore.isAncestor(it, file, true)) return it }
         return nearestRootAbove(file)
+    }
+
+    /**
+     * Directories under [root] whose `.sql` files are dbt templates: model, macro, test, analysis and
+     * snapshot paths from dbt_project.yml (dbt's defaults when unset) plus installed packages. Other
+     * `.sql` in the repo are plain SQL and must stay runnable (#21). Cached per dbt_project.yml stamp.
+     */
+    fun templateSqlDirs(root: VirtualFile): List<VirtualFile> {
+        val projectFile = root.findChild("dbt_project.yml") ?: return emptyList()
+        val stamp = projectFile.modificationStamp
+        val paths = projectFile.getUserData(SQL_PATHS_KEY)?.takeIf { it.first == stamp }?.second
+            ?: readTemplateSqlPaths(projectFile).also { projectFile.putUserData(SQL_PATHS_KEY, stamp to it) }
+        return paths.mapNotNull { root.findFileByRelativePath(it) }
+    }
+
+    private fun readTemplateSqlPaths(projectFile: VirtualFile): List<String> {
+        val data = try {
+            projectFile.inputStream.use { Yaml().load<Map<String, Any?>>(it) }
+        } catch (e: Exception) {
+            null // unreadable yml: fall back to dbt's defaults
+        } ?: emptyMap()
+        return TEMPLATE_SQL_PATH_DEFAULTS.flatMap { (key, default) ->
+            when (val value = data[key]) {
+                is List<*> -> value.filterIsInstance<String>()
+                is String -> listOf(value)
+                else -> default
+            }
+        }
     }
 
     private fun overrideRoot(): VirtualFile? {
@@ -169,6 +199,18 @@ class DbtProjectLocator(private val project: Project) {
     companion object {
         /** dbt's own default; overridable in settings for projects that build artifacts elsewhere. */
         private const val DEFAULT_TARGET_DIR = "target"
+
+        private val SQL_PATHS_KEY = Key.create<Pair<Long, List<String>>>("dbtHelper.templateSqlPaths")
+
+        /** https://docs.getdbt.com/reference/dbt_project.yml */
+        private val TEMPLATE_SQL_PATH_DEFAULTS = mapOf(
+            "model-paths" to listOf("models"),
+            "macro-paths" to listOf("macros"),
+            "test-paths" to listOf("tests"),
+            "analysis-paths" to listOf("analyses"),
+            "snapshot-paths" to listOf("snapshots"),
+            "packages-install-path" to listOf("dbt_packages"),
+        )
 
         fun getInstance(project: Project): DbtProjectLocator = project.service()
     }
