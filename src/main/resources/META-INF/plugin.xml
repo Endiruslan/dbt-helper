@@ -50,6 +50,11 @@ for <a href="https://www.getdbt.com/">dbt</a> projects directly into your JetBra
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>0.2.12</h3>
+<ul>
+  <li>Fixed: plain <code>.sql</code> files elsewhere in a dbt repo could not be run on a data source after 0.2.11. Only files in dbt's own folders now open as Jinja2: model, macro, test, analysis and snapshot paths from <code>dbt_project.yml</code> (dbt's defaults when unset) and <code>dbt_packages</code>. Thanks @robbiefrost for the report (#21)!</li>
+</ul>
+
 <h3>0.2.11</h3>
 <ul>
   <li>Fixed: <code>{{ }}</code> and <code>{% %}</code> in dbt models showed SQL errors such as "OJ expected, got '{'" in IDEs without the bundled JetBrains dbt plugin (PyCharm 2026.2+). <code>.sql</code> files inside a dbt project, except <code>target/</code>, now open as Jinja2 templates over SQL, as that plugin did. Needs the Python plugin (Jinja2) and Database Tools. Thanks @benvdh for the report (#20)!</li>
